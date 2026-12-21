@@ -131,7 +131,10 @@ namespace SatoneChat {
                 if(!field.wasCanceled && Input.compositionString.Length==0 &&
                    (Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))) Send(false);
             });
-            field.onValueChanged.AddListener(s=>{if(!busy && toolsBar.gameObject.activeSelf)Layer(0);});
+            field.onValueChanged.AddListener(s=>{
+                if(!busy && toolsBar.gameObject.activeSelf)Layer(0);
+                if(prompt && prompt.text==DraftNotice && !HasDraft(s))prompt.text="";
+            });
             Box(dock,"Separator",557,17,1,20,"#FFFFFF4D").GetComponent<Image>().raycastTarget=false;
             Control(dock,"mic",564,42,ToggleCall);
             submit=Control(dock,"send",609,44,()=>{if(busy)Cancel();else Send(false);});

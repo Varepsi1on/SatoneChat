@@ -27,6 +27,27 @@ namespace SatoneChat {
         }
         float nextCheck, lastLead=-1000;
         string previousTimer="";
+        const string DraftNotice="请先发送或移走草稿";
+        // Check the whole draft. Never strip joiners or selectors from visible text/emoji.
+        static bool HasDraft(string value) {
+            for(int i=0;i<value.Length;i++){
+                char c=value[i];
+                if(char.IsWhiteSpace(c) || char.IsControl(c) ||
+                   char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format ||
+                   (c>='\uFE00' && c<='\uFE0F') || c=='\u2800' || c=='\u3164' ||
+                   c=='\u115F' || c=='\u1160' || c=='\uFFA0' || c=='\u034F')continue;
+                return true;
+            }
+            return false;
+        }
+        bool DraftPresent() {
+            if(HasDraft(field.text))return true;
+            // A nonempty InputField hides the placeholder, including live mic status.
+            if(field.text.Length!=0)field.text="";
+            if(prompt.text==DraftNotice)prompt.text="";
+            return false;
+        }
+        void WarnDraft(){prompt.text=DraftNotice;lastNotice=Time.unscaledTime;}
         void WatchBreak() {
             if(Calling || !state.onBreak || !chat.gameObject.activeInHierarchy || state.key.Length==0){
                 previousTimer="";return;
@@ -37,7 +58,8 @@ namespace SatoneChat {
             string timer=Timer();
             bool start=previousTimer.StartsWith("番茄钟专注") && timer=="番茄钟休息中。";
             previousTimer=timer;
-            if(start && !busy && !field.isFocused && field.text.Length==0 && now-lastLead>180 && Application.isFocused) {
+            if(start && !busy && !field.isFocused && Input.compositionString.Length==0 &&
+               !HasDraft(field.text) && now-lastLead>180 && Application.isFocused) {
                 lastLead=now;
                 Send(true);
             }
@@ -45,9 +67,10 @@ namespace SatoneChat {
         void Send(bool lead) {
             if(busy || !chat.gameObject.activeInHierarchy) return;
             if(string.IsNullOrEmpty(state.key)){Settings(true);return;}
+            bool draft=DraftPresent();
+            if(!lead && !draft)return;
+            if(lead && draft){WarnDraft();return;}
             string text=field.text.Trim();
-            if(!lead && text.Length==0) return;
-            if(lead && text.Length>0) {prompt.text="请先发送或移走草稿";return;}
             if(text.Contains(state.key) || System.Text.RegularExpressions.Regex.IsMatch(text,@"sk-[a-zA-Z0-9_\-]{15,}")){
                 prompt.text="请勿把密钥发到聊天里";return;
             }

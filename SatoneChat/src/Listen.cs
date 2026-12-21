@@ -63,7 +63,9 @@ namespace SatoneChat {
             if(string.IsNullOrEmpty(state.key)){Settings(true);return;}
             if(!File.Exists(Path.Combine(voicePath,"asr","runtime","Scripts","python.exe")) ||
                 !File.Exists(Path.Combine(voicePath,"asr","model","model.bin"))){VoiceSetup();return;}
-            if(field.text.Length>0){prompt.text="请先发送或移走草稿";return;}
+            if(Input.compositionString.Length>0){prompt.text="请先完成输入法选字";return;}
+            if(field.isFocused)field.DeactivateInputField();
+            if(DraftPresent()){WarnDraft();return;}
             float now=Time.realtimeSinceStartup;
             if(!callConsent && (now>=confirmCallUntil || prompt.text!=Consent)){
                 prompt.text=Consent;lastNotice=Time.unscaledTime;
@@ -124,8 +126,8 @@ namespace SatoneChat {
             if(!Calling)return;
             try{
                 if(!Application.isFocused){EndCall();return;}
-                if(!chat.gameObject.activeInHierarchy || field.text.Length!=0 || field.isFocused ||
-                   Input.compositionString.Length>0){
+                if(!chat.gameObject.activeInHierarchy || field.isFocused ||
+                   Input.compositionString.Length>0 || DraftPresent()){
                     EndCall();return;
                 }
                 float now=Time.realtimeSinceStartup;
