@@ -47,21 +47,23 @@ function Get-SatoneModel($Repo,$File,$Dest,$Hash){
     $urls=@("https://huggingface.co/$Repo/$File","https://hf-mirror.com/$Repo/$File")
     Get-SatoneFile $urls (Join-Path $VoicePath $Dest) $Hash
 }
-Write-Host '[1/4] 准备日语朗读和中文识别环境'
+Write-Host '[1/5] 准备日语朗读和中文识别环境'
 Install-SatoneEnv $VoicePath
 Install-SatoneEnv "$VoicePath\asr"
-Write-Host '[2/4] 校验日语朗读模型'
+Write-Host '[2/5] 校验日语朗读模型'
 $ja='takuma104/pocket-tts-ja-cc/resolve/6bfc869a67f0a58fef45349d7f24c741c7ebb58c'
 Get-SatoneModel $ja 'japanese/model.safetensors' 'model.safetensors' '308ED24B21023046D89529E9E6148CAE7D1532BA66FC426134C02C9D664D96AF'
 Get-SatoneModel $ja 'tokenizer.model' 'tokenizer.model' 'C30E3BC60DA1F8BD0A320E518B945FE0E6195B7052DAE09FCACB9B48C8C14841'
 Get-SatoneModel $ja 'voices/female_02.wav' 'default.wav' 'FD1CC48A9CB629A207A2822ACD3C352FE1D9384A5C7F8B97A782F71BD138AEC6'
-Write-Host '[3/4] 校验中文识别模型'
+Write-Host '[3/5] 下载并校验默认聪音音色'
+Get-SatoneFile @('https://github.com/Varepsi1on/SatoneChat/releases/download/v1.0.2/satone.safetensors') (Join-Path $VoicePath 'satone.safetensors') '633C0D01D0A9124E4BFC211BB5D2CB478195F51C48831EEEA1983615C827AFEA'
+Write-Host '[4/5] 校验中文识别模型'
 $asr='Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120'
 Get-SatoneModel $asr 'model.bin' 'asr\model\model.bin' '3E305921506D8872816023E4C273E75D2419FB89B24DA97B4FE7BCE14170D671'
 Get-SatoneModel $asr 'config.json' 'asr\model\config.json' 'B55496AC7940A7AE47D2C01EAB40EDFD8701FEEC1229D9CCE3B40014383FB828'
 Get-SatoneModel $asr 'tokenizer.json' 'asr\model\tokenizer.json' 'FB7B63191E9BB045082C79FD742A3106A12C99513AB30DF4A0D47FA6CB6FD0AB'
 Get-SatoneModel $asr 'vocabulary.txt' 'asr\model\vocabulary.txt' '34CE3FE1C5041027B3F8D42912270993F986DBC4BB34CF27F951E34A1E453913'
-Write-Host '[4/4] 本机自检，不打开麦克风'
+Write-Host '[5/5] 本机自检，不打开麦克风'
 Push-Location -LiteralPath $VoicePath
 try{
     $result='44GT44KT44Gr44Gh44Gv44CC' | & '.\runtime\Scripts\python.exe' -I -X utf8 speak.py

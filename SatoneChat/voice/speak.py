@@ -14,6 +14,7 @@ with contextlib.redirect_stdout(sys.stderr):
 
     torch.set_num_threads(4)
     model = TTSModel.load_model(config="./japanese.yaml")
+    # A player-provided reference.wav always wins; otherwise use the Satone default, then the generic fallback.
     prompt = next(x for x in ("./reference.wav", "./satone.safetensors", "./default.wav")
                   if os.path.isfile(x))
     voice = model.get_state_for_audio_prompt(prompt, truncate=True)

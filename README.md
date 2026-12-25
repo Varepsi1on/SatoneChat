@@ -10,7 +10,7 @@
 2. 下载上面的 **SatoneChat-Windows-x64.zip**，将整个压缩包解压到游戏目录以外的普通文件夹，双击 **Install.cmd**。安装器会从 Steam 库寻找游戏，找不到时请选择游戏的 `Chill With You.exe`。按 **1** 安装文字聊天和动作，按 **2** 另装本地朗读与麦克风。源码压缩包不带编译好的 DLL。
 3. 通过 Steam 启动，进入房间，按 **F8**。只在游戏内填写密钥，选择自己看过的故事进度，保存后即可聊天。对话需要网络和 API 余额，安装程序不需要 Steam 密码或 API 密钥。
 
-已经装好基础版，想补装语音？退出游戏后双击 **Voice.cmd** 即可。第一次加载模型可能较慢，之前用过基础版的玩家可在「…」菜单打开日语。
+已经装好基础版，想补装语音？退出游戏后双击 **Voice.cmd** 即可。安装器会下载并校验默认的聪音音色；已经下载过的模型会复用。第一次加载模型可能较慢，之前用过基础版的玩家可在「…」菜单打开日语。已装语音的玩家更新后也请再运行一次 **Voice.cmd**，以补下新的默认音色。
 
 ## 有哪些变化
 
@@ -31,7 +31,7 @@
 ## 语音、隐私和费用
 
 - 语音组件建议预留至少 6 GB 空间。安装器会按需获取 uv、Python 3.11 及 PyPI 依赖，模型优先从 Hugging Face 下载，失败时尝试 hf-mirror.com。安装器校验模型和引导工具的 SHA-256。两套模型都在 CPU 上运行，无需单独配置显卡。
-- 公开版使用日语模型提供的 **female_02 通用合成音色**，不包含游戏配音、角色音色数据或任何玩家的录音。可选用自己有权使用的清晰单人 WAV 音频，转为单声道 24 kHz、16 位 PCM，命名为 `reference.wav` 放在游戏目录的 `SatoneChat\voice` 下。移走后重启恢复默认音色。请勿冒充真人或官方。
+- 默认音色使用经授权提供的 **聪音（Satone）音色** `satone.safetensors`，安装器会从本仓库 Releases 下载并校验 SHA-256。也可选用自己有权使用的清晰单人 WAV 音频，转为单声道 24 kHz、16 位 PCM，命名为 `reference.wav` 放在游戏目录的 `SatoneChat\voice` 下；自定义音色优先于默认音色，移走后重启恢复默认音色。默认音色文件缺失时会回退到日语模型提供的 female_02 通用合成音色。请勿冒充真人或官方。
 - 录音仅在本机内存处理，不保存或上传音频。发送时会向 DeepSeek 提交识别出的文字或手动输入、角色描述、当前阶段、时间和可取得的计时状态，以及近期和相关的历史。会参考最近 10 轮、最多 3 段相关旧对话和 8 条个人信息线索，不能保证每件事都记住。
 - 发送、主动聊天和额外补译按 API 用量计费。开启日语后，如果回复缺少日文，会单独发送这条中文回复补译一次。已有日文的重听只在本机完成。
 - 密钥和聊天使用 Windows 当前用户的数据保护功能加密，保存在 `%LOCALAPPDATA%\SatoneChat\session.bin`。**同一个 Windows 用户切换 Steam 账号时会共用这些数据**。多人共用电脑请使用不同的 Windows 登录账户。换电脑请自行填写密钥，聊天不会跨电脑同步。
@@ -58,6 +58,6 @@
 
 ## 致谢
 
-日语朗读使用 [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) 和 [takuma104 的 Pocket TTS Japanese CC](https://huggingface.co/takuma104/pocket-tts-ja-cc)。日语权重按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权，权重未改动，配置中的模型和分词器路径改为本地路径。中文识别使用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper)、[Whisper small](https://huggingface.co/Systran/faster-whisper-small) 和 [Silero VAD](https://github.com/snakers4/silero-vad)。
+日语朗读使用 [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) 和 [takuma104 的 Pocket TTS Japanese CC](https://huggingface.co/takuma104/pocket-tts-ja-cc)。日语权重按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权，权重未改动，配置中的模型和分词器路径改为本地路径。默认聪音音色 `satone.safetensors` 由项目维护者提供并获授权使用；相关权利归其权利人所有。中文识别使用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper)、[Whisper small](https://huggingface.co/Systran/faster-whisper-small) 和 [Silero VAD](https://github.com/snakers4/silero-vad)。
 
 本项目与游戏开发商、发行商及配音演员没有隶属关系。原作名称、角色和素材归各自权利人所有。请自备正版游戏，并遵守各依赖及服务的使用条款。
