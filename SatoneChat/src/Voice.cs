@@ -37,7 +37,7 @@ namespace SatoneChat {
             speaker=gameObject.AddComponent<AudioSource>();
             if(!HasOutput)state.autoVoice=false;
             speaker.playOnAwake=false;
-            speaker.spatialBlend=0;speaker.volume=.82f;
+            speaker.spatialBlend=0;speaker.volume=.62f;
             voiceButton=ButtonAt(toolsBar,"",10,6,96,36,()=>{
                 if(!HasOutput){VoiceSetup();return;}
                 state.autoVoice=!state.autoVoice;
@@ -148,6 +148,31 @@ namespace SatoneChat {
                 });
             }catch{VoiceError();}
         }
+        // Keep the independent playback queue, but let the game's master, voice
+        // and mute controls affect synthesized dialogue just like native lines.
+        void RouteVoice(){
+            if(speaker.outputAudioMixerGroup)return;
+            UnityEngine.Audio.AudioMixerGroup target=null;
+            if(voiceBus && voiceBus.AudioPlayerList!=null){
+                foreach(var player in voiceBus.AudioPlayerList){
+                    var source=player?.AudioSource;
+                    if(source && source.outputAudioMixerGroup){
+                        target=source.outputAudioMixerGroup;
+                        break;
+                    }
+                }
+            }
+            if(!target){
+                foreach(var group in Resources.FindObjectsOfTypeAll<UnityEngine.Audio.AudioMixerGroup>()){
+                    if(group && group.name=="Voice" && group.audioMixer && group.audioMixer.name=="AudioMixer"){
+                        target=group;
+                        break;
+                    }
+                }
+            }
+            speaker.outputAudioMixerGroup=target;
+            speaker.volume=target ? .82f : .62f;
+        }
         void PollVoice(){
             if(pendingAudio==null && playingAudio==null)return;
             float now=Time.realtimeSinceStartup;
@@ -183,6 +208,7 @@ namespace SatoneChat {
                     var clip=AudioClip.Create("Satone · voice",pcm.Length,1,24000,false);
                     speaker.clip=clip;
                     if(!clip.SetData(pcm,0))throw new IOException();
+                    RouteVoice();
                     speaker.Play();
                     OnSpokenLine(line,pcm);
                     UpdateButtons();

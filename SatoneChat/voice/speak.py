@@ -7,6 +7,36 @@ import re
 
 os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", OMP_NUM_THREADS="4")
 output = sys.stdout.buffer
+
+def finish_voice(samples):
+    """Tame sharp consonants at 24 kHz without gating breaths or stretching the PCM."""
+    # A symmetric crossover keeps the upper band time-aligned with the vowels.
+    n = np.arange(-15, 16)
+    kernel = np.sinc(n * (2 * 4400 / 24000)) * np.hanning(len(n))
+    low = np.convolve(samples, (kernel / kernel.sum()).astype(np.float32), mode="same")
+    high = samples - low
+    hop = 240
+    def levels(x):
+        blocks = np.pad(x, (0, -len(x) % hop)).reshape(-1, hop)
+        return np.sqrt(np.mean(blocks * blocks, axis=1))
+
+    level = levels(samples)
+    bright = levels(high)
+    strong = max(float(np.percentile(level, 90)), 0.035)
+    # Only strong, treble-dominated 10 ms frames get the full reduction (~3.8 dB).
+    weight = np.clip((bright / (level + 1e-5) - 0.30) / 0.55, 0, 1)
+    weight *= np.clip((bright / strong - 0.10) / 0.29, 0, 1)
+    weight = np.convolve(weight, [0.2, 0.6, 0.2], mode="same")
+    gain = np.interp(np.arange(len(samples)), (np.arange(len(weight)) + .5) * hop,
+                     0.92 - 0.28 * weight)
+    result = low + high * gain.astype(np.float32)
+    # Keep one gain for the whole line. Never boost a quiet line or a noisy pause.
+    result *= min(1.0, 0.88 / max(0.05, float(np.max(np.abs(result)))), 0.23 / strong)
+    fade = np.linspace(0.0, 1.0, 200, dtype=np.float32)
+    result[:200] *= fade
+    result[-200:] *= fade[::-1]
+    return result
+
 with contextlib.redirect_stdout(sys.stderr):
     import numpy as np
     import torch
@@ -35,11 +65,7 @@ with contextlib.redirect_stdout(sys.stderr):
         samples = np.concatenate(parts)
         if not 2400 < len(samples) <= 24000*90 or not np.isfinite(samples).all():
             raise ValueError()
-        # Leave headroom for music and soften both edges.
-        samples *= min(1.1, 0.91 / max(0.05, np.max(np.abs(samples))))
-        fade = np.linspace(0.0,1.0,200,dtype=np.float32)
-        samples[:200] *= fade
-        samples[-200:] *= fade[::-1]
+        samples = finish_voice(samples)
         return base64.b64encode((samples * 32767).astype("<i2").tobytes())
 
     output.write(b"READY\n")
