@@ -65,11 +65,10 @@ namespace SatoneChat {
                 if(panel.gameObject.activeSelf) Open(false);
                 return;
             }
-            PollVoice();
             if(sw!=Screen.width || sh!=Screen.height) Resize();
             if(Input.GetKeyDown(KeyCode.F8)) Open(!panel.gameObject.activeSelf);
             UpdateDock();
-            WatchBreak();
+            if(!EnterPressed())WatchBreak();
             if(!panel.gameObject.activeSelf) return;
             if(Input.GetKeyDown(KeyCode.Escape) && Input.compositionString.Length==0) {
                 if(options.gameObject.activeSelf) Settings(false);

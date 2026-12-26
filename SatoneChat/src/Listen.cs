@@ -107,20 +107,25 @@ namespace SatoneChat {
         void CallStatus(){
             var ph=(Text)field.placeholder;
             if(!Calling){
-                ph.text=busy?"正在等聪音回话……":"和聪音说点什么……";
+                ph.text=busy?"正在等聪音回话……":waitingForGame?"等游戏台词说完……":"和聪音说点什么……";
                 ph.color=C(Mute);
                 return;
             }
             string status=busy?"正在等聪音回话……":translation!=null?"正在补译日语……":
-                pendingAudio!=null?"聪音准备开口……":Speaking?"聪音在说话 · 点字幕可打断":micPhase;
+                waitingForGame?"等游戏台词说完……":pendingAudio!=null?"聪音准备开口……":
+                Speaking?"聪音在说话 · 点字幕可打断":micPhase;
             if(ph.text!=status){
                 ph.text=status;
                 ph.color=C(status=="正在听……" || status=="你在说话……"?"#C8F5E4":Green);
             }
         }
-        bool RoomIsQuiet(){
+        bool RoomInputAllowed(){
             if(!callRoom)callRoom=UnityEngine.Object.FindObjectOfType<Bulbul.RoomGameManager>();
-            return RoomActor.QuietRoom(callRoom);
+            return callRoom && callRoom.CurrentMainState==Bulbul.RoomGameManager.MainState.Idle;
+        }
+        bool RoomIsQuiet(){
+            try{return RoomInputAllowed() && RoomActor.QuietRoom(callRoom) && !NativeVoicePlaying();}
+            catch(Exception e){ReactionIssue(e);return false;}
         }
         void PollCall(){
             if(!Calling)return;

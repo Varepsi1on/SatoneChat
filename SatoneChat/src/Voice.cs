@@ -19,6 +19,9 @@ namespace SatoneChat {
         Turn confirmTranslation;
         readonly object pipe=new object();
         volatile Synthesis pendingAudio;
+        Synthesis playingAudio;
+        bool waitingForGame;
+        float voiceFreeAt;
         AudioSource speaker;
         Text playButton,voiceButton;
         float deadline;
@@ -28,7 +31,7 @@ namespace SatoneChat {
             (File.Exists(Path.Combine(voicePath,"reference.wav")) || File.Exists(Path.Combine(voicePath,"default.wav")) ||
              File.Exists(Path.Combine(voicePath,"satone.safetensors")));
         void VoiceSetup(){Layer(0);prompt.text="请退出游戏，运行安装包的 Voice.cmd 安装语音";lastNotice=Time.unscaledTime;}
-        bool Speaking => translation!=null || pendingAudio!=null || (speaker && speaker.clip && speaker.isPlaying);
+        bool Speaking => translation!=null || pendingAudio!=null || playingAudio!=null;
         void VoiceControls() {
             voicePath=Path.Combine(Path.GetDirectoryName(Application.dataPath),"SatoneChat","voice");
             speaker=gameObject.AddComponent<AudioSource>();
@@ -146,11 +149,35 @@ namespace SatoneChat {
             }catch{VoiceError();}
         }
         void PollVoice(){
+            if(pendingAudio==null && playingAudio==null)return;
+            float now=Time.realtimeSinceStartup;
+            if(pendingAudio!=null && (pendingAudio.failed || (pendingAudio.pcm==null && now>deadline))){
+                VoiceError();return;
+            }
+            if(playingAudio!=null && !waitingForGame && !speaker.isPlaying){Silence();return;}
+            // Let the entire native line finish, including brief gaps between clips.
+            if(!RoomIsQuiet())voiceFreeAt=now+.45f;
+            if(now<voiceFreeAt){
+                if(!waitingForGame){
+                    if(playingAudio!=null){speaker.Pause();StopReaction();}
+                    waitingForGame=true;
+                    CallStatus();
+                }
+                return;
+            }
+            if(waitingForGame){
+                waitingForGame=false;
+                if(playingAudio!=null){
+                    speaker.UnPause();
+                    OnSpokenLine(playingAudio.line,playingAudio.pcm);
+                }
+                CallStatus();
+            }
             if(pendingAudio!=null){
-                if(pendingAudio.failed || Time.realtimeSinceStartup>deadline){VoiceError();return;}
                 var pcm=pendingAudio.pcm;
                 if(pcm==null)return;
                 var line=pendingAudio.line;
+                playingAudio=pendingAudio;
                 pendingAudio=null;
                 try{
                     var clip=AudioClip.Create("Satone · voice",pcm.Length,1,24000,false);
@@ -160,7 +187,7 @@ namespace SatoneChat {
                     OnSpokenLine(line,pcm);
                     UpdateButtons();
                 }catch{VoiceError();}
-            }else if(speaker && speaker.clip && !speaker.isPlaying)Silence();
+            }
         }
         void Silence(){
             confirmTranslation=null;
@@ -170,6 +197,8 @@ namespace SatoneChat {
                 prompt.text="已取消补译";
             }
             pendingAudio=null;
+            playingAudio=null;
+            if(waitingForGame){waitingForGame=false;CallStatus();}
             if(speaker && speaker.clip){
                 VoiceEnded();
                 speaker.Stop();

@@ -221,7 +221,7 @@ namespace SatoneChat {
             if(actor==null || expression!=cue)React(cue,2f);
             if(actor==null)return;
             speech=pcm;voiceHold=0;
-            until=Time.unscaledTime+pcm.Length/24000f+.45f;
+            until=Time.unscaledTime+(pcm.Length-speaker.timeSamples)/24000f+.45f;
         }
         void VoiceEnded(){
             if(speech==null)return;
@@ -243,6 +243,9 @@ namespace SatoneChat {
             }catch(Exception e){ReactionIssue(e);StopReaction();}
         }
         void LateUpdate(){
+            if(!canvas || !canvas.enabled)return;
+            KeyboardShortcut();
+            PollVoice();
             // Process mic results after UI clicks so stopping wins over a same-frame transcript.
             PollCall();
             if(actor==null)return;

@@ -5,7 +5,7 @@ $csc=Get-ChildItem "$env:ProgramFiles\dotnet\sdk\*\Roslyn\bincore\csc.dll" | Sor
 if(!$csc){throw 'Install .NET SDK 8 or newer to rebuild'}
 $refs=@('mscorlib','netstandard','System','System.Core','Newtonsoft.Json','UnityEngine','UnityEngine.UI','UnityEngine.CoreModule','UnityEngine.TextRenderingModule','UnityEngine.UIModule','UnityEngine.AudioModule','UnityEngine.InputLegacyModule','UnityEngine.ImageConversionModule','UnityEngine.UnityWebRequestModule')
 $argsList=@('/nologo','/nostdlib','/target:library','/optimize+','/deterministic','/utf8output')
-$refs+=@('Assembly-CSharp','UnityEngine.AnimationModule','DOTween')
+$refs+=@('Assembly-CSharp','UnityEngine.AnimationModule','DOTween','AudioManager','Unity.TextMeshPro')
 foreach($r in $refs){$argsList+="/r:$managed\$r.dll"}
 $out=Join-Path $PSScriptRoot 'SatoneChat.dll'
 $argsList+="/out:$out"

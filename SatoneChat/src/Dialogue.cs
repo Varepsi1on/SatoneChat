@@ -128,8 +128,7 @@ namespace SatoneChat {
             Box(dock,"Separator",102,17,1,20,"#FFFFFF4D").GetComponent<Image>().raycastTarget=false;
             field=InputAt(dock,"和聪音说点什么……",108,3,444,48,false);
             field.onEndEdit.AddListener(s=>{
-                if(!field.wasCanceled && Input.compositionString.Length==0 &&
-                   (Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))) Send(false);
+                if(!field.wasCanceled && EnterPressed())SubmitFromKeyboard();
             });
             field.onValueChanged.AddListener(s=>{
                 if(!busy && toolsBar.gameObject.activeSelf)Layer(0);
