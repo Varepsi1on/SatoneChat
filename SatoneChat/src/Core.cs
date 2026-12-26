@@ -56,6 +56,7 @@ namespace SatoneChat {
         public int stage=0;
         public bool pro=false;
         public bool onBreak=false;
+        public bool onScene=false;
         public bool autoVoice=true;
         public bool gestures=true;
         public List<Turn> log=new List<Turn>();
@@ -90,13 +91,19 @@ namespace SatoneChat {
             return r;
         }
         static string Clip(string x,int max) => x.Length<=max?x:x.Substring(0,max)+"…";
-        internal static string Body(State st,string persona,string text,string timer,DateTime now) {
+        internal static string Body(State st,string persona,string text,string timer,DateTime now,string room="",bool sceneLead=false,bool byVoice=false) {
             var all=st.Here();
             int recent=Math.Max(0,all.Count-10);
-            string sys=persona+"\n当前阶段："+Phases[st.stage];
+            // Upgrades keep customized persona files, including the old stock limitations.
+            string sys=persona.Replace("没有摄像头、麦克风、读屏或操作游戏的能力。只有对方说的内容和传入的时间、计时状态可知。","")+
+                "\n当前阶段："+Phases[st.stage];
             if(st.stage>=1) sys+=" 17岁获文学奖出书后被同学当作头衔调侃，家人也施压，忍不住搜差评。停笔约三年才重新写。只在信任和合适的话题里提及。";
             if(st.stage>=3) sys+=" 《夏日暴走》已确定出版，悟和企鹅扣扣在横滨找回四季。曾经失联，后来借专注时的θ波反馈恢复跨宇宙协作通话。珍惜重连，但不以此要求对方必须工作。";
             sys+="\n本地时间 "+now.ToString("yyyy-MM-dd HH:mm")+"。"+timer;
+            sys+="\n当前是视频协作通话。对方能看到你和你的房间。你不知道对方摄像头、桌面、神态或声音特征。"+
+                (byVoice?"对方正在用语音通话，你收到的是转写文字。":"")+
+                "以下只描述你这边，以最新信息为准；没有确认的细节不要编造。仅在话题相关时自然带到，别念设置或提数据来源。窗景和环境音可以不同；别猜是谁换的，也不能替对方换景。"+
+                (string.IsNullOrEmpty(room)?"此刻没有可靠的房间信息。":room);
             if(all.Count>0) sys+=" 上次对话时间 "+all.Last().when+"。";
             var parts=Parts(text);
             var older=all.Take(recent).Reverse().ToList();
@@ -118,7 +125,9 @@ namespace SatoneChat {
                 messages.Add(new {role="user",content=String.IsNullOrEmpty(t.user)?"（安静地听你说）":t.user});
                 messages.Add(new {role="assistant",content=Clip(t.reply,650)+"\n[JA] "+t.ja});
             }
-            if(text.Length==0) {
+            if(text.Length==0 && sceneLead) {
+                text="（这回由你先开口。对方没有发消息。留意刚才的一处变化，用一两句分享一个具体感受或小联想。别复述清单，不猜谁操作的，不必提问。）";
+            } else if(text.Length==0) {
                 var seed=Seeds[UnityEngine.Random.Range(0,Seeds.Length)];
                 text="（这回由你先开口。对方没有发来新消息。顺着你自己还惦记的事，或从「"+seed+"」获得灵感，说一两句没说过的话。别复述提示，别催对方回答。）";
             }

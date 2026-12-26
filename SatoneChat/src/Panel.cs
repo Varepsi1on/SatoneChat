@@ -25,12 +25,12 @@ namespace SatoneChat {
         Sprite shape;
         Canvas canvas;
         RectTransform panel,tab,chat,options,feed;
-        Text prompt,info,model,phase,clear,submit,lead;
+        Text prompt,info,model,phase,clear,submit,lead,sceneButton;
         InputField field,secret;
         ScrollRect scroll;
         State state;
         int pendingStage;
-        bool pendingPro,pendingBreak,confirm,busy,broken;
+        bool pendingPro,pendingBreak,pendingScene,confirm,busy,broken;
         string path,persona,pending;
         UnityWebRequest request;
         int sw,sh;
@@ -60,6 +60,7 @@ namespace SatoneChat {
             bool room=Room();
             canvas.enabled=room;
             if(!room) {
+                ResetRoom();
                 StopReaction();
                 if(engine!=null) CloseVoice();
                 if(panel.gameObject.activeSelf) Open(false);
@@ -68,7 +69,7 @@ namespace SatoneChat {
             if(sw!=Screen.width || sh!=Screen.height) Resize();
             if(Input.GetKeyDown(KeyCode.F8)) Open(!panel.gameObject.activeSelf);
             UpdateDock();
-            if(!EnterPressed())WatchBreak();
+            if(!EnterPressed() && !Input.GetKeyDown(KeyCode.Escape)){WatchBreak();WatchRoom();}
             if(!panel.gameObject.activeSelf) return;
             if(Input.GetKeyDown(KeyCode.Escape) && Input.compositionString.Length==0) {
                 if(options.gameObject.activeSelf) Settings(false);
@@ -149,7 +150,9 @@ namespace SatoneChat {
             phase=ButtonAt(settingsBody,"",145,190,265,40,()=>{pendingStage=(pendingStage+1)%Core.Names.Length;ShowChoice();},Pale,Green);
             Label(settingsBody,"休息时主动聊",20,244,120,40);
             lead=ButtonAt(settingsBody,"",145,244,265,40,()=>{pendingBreak=!pendingBreak;ShowChoice();},Pale,Green);
-            Label(settingsBody,"聊天按进度长期保存在本机。发送时将人设、时间、番茄钟和部分历史发给 DeepSeek，按用量计费。日语在本机合成。主动聊仅在窗口展开时触发。",20,288,386,84,14);
+            Label(settingsBody,"换景时主动聊",20,289,120,36);
+            sceneButton=ButtonAt(settingsBody,"",145,289,265,36,()=>{pendingScene=!pendingScene;ShowChoice();},Pale,Green);
+            Label(settingsBody,"聊天保存在本机。人设、房间状态、时间、计时和部分历史随消息发给 DeepSeek，按用量计费。",20,328,388,43,13);
             info=Label(settingsBody,"",20,371,388,48,14,"#FFBEAB");
             clear=ButtonAt(settingsBody,"清空当前进度聊天",18,422,194,38,Clear,Warm,"#FFBEAB");
             ButtonAt(settingsBody,"移除密钥",224,422,186,38,()=>{secret.text="";state.key="";info.text=Save()?"已移除密钥":"无法写入本机";});
@@ -159,7 +162,7 @@ namespace SatoneChat {
             panel.gameObject.SetActive(false);
         }
         void Open(bool on) {
-            if(!on)EndCall();
+            if(!on){EndCall();roomChanges.Pause();}
             panel.gameObject.SetActive(on); tab.gameObject.SetActive(!on);
             if(on) {
                 Settings(!busy && string.IsNullOrEmpty(state.key));
@@ -169,10 +172,10 @@ namespace SatoneChat {
         }
         void Settings(bool show) {
             if(busy && show) {prompt.text="请等回复，或先点取消";return;}
-            if(show)EndCall();
+            if(show){EndCall();roomChanges.Pause();}
             options.gameObject.SetActive(show);chat.gameObject.SetActive(!show);
             Layer(0);
-            pendingPro=state.pro;pendingStage=state.stage;pendingBreak=state.onBreak;confirm=false;
+            pendingPro=state.pro;pendingStage=state.stage;pendingBreak=state.onBreak;pendingScene=state.onScene;confirm=false;
             secret.text="";
             ((Text)secret.placeholder).text=state.key.Length>0?"已保存，留空不更改":"粘贴 DeepSeek 密钥";
             ShowChoice();
@@ -185,7 +188,8 @@ namespace SatoneChat {
         void ShowChoice(){
             model.text=pendingPro?"DeepSeek V4 Pro  ›":"DeepSeek Flash  ›";
             phase.text=Core.Names[pendingStage]+"  ›";
-            lead.text=pendingBreak?"开启 · 番茄钟转休息时":"关闭 · 只在点按时回复";
+            lead.text=pendingBreak?"开启 · 番茄钟转休息时":"关闭";
+            sceneButton.text=pendingScene?"开启 · 仅空闲时，会计费":"关闭";
             confirm=false;clear.text="清空当前进度聊天";
         }
         bool Save(){
@@ -198,7 +202,8 @@ namespace SatoneChat {
                 info.text="请检查密钥是否完整，不要包含空格。";return;
             }
             if(key.Length>0) state.key=key;
-            if(state.stage!=pendingStage){Silence();StopReaction();field.text="";}
+            if(state.stage!=pendingStage){Silence();StopReaction();field.text="";ResetRoom();}
+            state.onScene=pendingScene;
             state.pro=pendingPro;state.stage=pendingStage;state.onBreak=pendingBreak;
             bool saved=Save();
             Settings(false);
