@@ -204,7 +204,7 @@ namespace SatoneChat {
                 if(actor!=null && !actor.Available())StopReaction();
                 if(actor==null)actor=RoomActor.Find();
                 if(actor==null)return;
-                bool focus=Timer().StartsWith("番茄钟专注");
+                bool focus=Working(Timer());
                 strength=focus ? .5f : 1f;
                 if(cue=="listen" && expression!=null && until>Time.unscaledTime)return;
                 started=Time.unscaledTime;

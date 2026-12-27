@@ -1,32 +1,12 @@
 using System;
 using System.Text;
 using System.Collections;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.Networking;
-using U=UnityEngine.Object;
 
 namespace SatoneChat {
     public sealed partial class Panel {
-        // Only inspect the timer phase. Unknown versions keep the chat independent.
-        static string Timer() {
-            try {
-                const BindingFlags flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
-                var ty=Type.GetType("Bulbul.PomodoroTimerUI, Assembly-CSharp");
-                if(ty==null)return "";
-                var ui=U.FindObjectOfType(ty);
-                if(!ui)return "";
-                var svc=ty.GetField("_pomodoroService",flags)?.GetValue(ui);
-                if(svc==null)return "";
-                string value=svc.GetType().GetField("_mainState",flags)?.GetValue(svc)?.ToString();
-                if(value=="Work")return "番茄钟专注中，简短些。";
-                if(value=="Rest" || value=="Break")return "番茄钟休息中。";
-                if(value=="Pause")return "番茄钟已暂停。";
-            } catch {}
-            return "";
-        }
         float nextCheck, lastLead=-1000;
-        string previousTimer="";
         const string DraftNotice="请先发送或移走草稿";
         // Check the whole draft. Never strip joiners or selectors from visible text/emoji.
         static bool HasDraft(string value) {
@@ -50,13 +30,13 @@ namespace SatoneChat {
         void WarnDraft(){prompt.text=DraftNotice;lastNotice=Time.unscaledTime;}
         void WatchBreak() {
             if(Calling || !state.onBreak || !chat.gameObject.activeInHierarchy || state.key.Length==0){
-                previousTimer="";return;
+                previousTimer=Phase.Unknown;return;
             }
             float now=Time.realtimeSinceStartup;
             if(now<nextCheck)return;
             nextCheck=now+2;
-            string timer=Timer();
-            bool start=previousTimer.StartsWith("番茄钟专注") && timer=="番茄钟休息中。";
+            Phase timer=Timer();
+            bool start=previousTimer==Phase.Work && timer==Phase.Rest;
             previousTimer=timer;
             if(start && !busy && !field.isFocused && Input.compositionString.Length==0 &&
                !HasDraft(field.text) && now-lastLead>180 && Application.isFocused) {
@@ -69,6 +49,7 @@ namespace SatoneChat {
         RoomFrame sentFrame;
         float nextRoomCheck;
         void ResetRoom(){
+            timerOwner=null;pomodoroUI=null;countupUI=null;previousTimer=Phase.Unknown;nextCheck=0;
             if(reader!=null || roomChanges.latest!=null)roomChanges=new RoomChanges();
             reader=null;sentFrame=null;nextRoomCheck=0;
         }
@@ -83,7 +64,7 @@ namespace SatoneChat {
             return state.onScene && !string.IsNullOrEmpty(state.key) && !busy && !Calling && !Speaking &&
                 chat.gameObject.activeInHierarchy && !history.gameObject.activeSelf && !toolsBar.gameObject.activeSelf &&
                 !field.isFocused && !HasDraft(field.text) && Input.compositionString.Length==0 &&
-                Application.isFocused && RoomIsQuiet() && !Timer().StartsWith("番茄钟专注");
+                Application.isFocused && RoomIsQuiet() && !Working(Timer());
         }
         void WatchRoom(){
             bool watching=chat.gameObject.activeInHierarchy && Application.isFocused && !Calling;
@@ -164,7 +145,7 @@ namespace SatoneChat {
         IEnumerator Ask(string context,bool sceneLead) {
             UnityWebRequestAsyncOperation op;
             try {
-                request=Post(Core.Body(state,persona,pending,Timer(),DateTime.Now,context,sceneLead,Calling));
+                request=Post(Core.Body(state,persona,pending,TimerContext(Timer()),DateTime.Now,context,sceneLead,Calling));
                 op=request.SendWebRequest();
             } catch {Finish(null,"请求失败，请检查设置");yield break;}
             yield return op;
